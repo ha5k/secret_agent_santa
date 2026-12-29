@@ -1,0 +1,72 @@
+{% if not current %}
+<section class="reveal-empty">
+  <h1 class="hero-brand">Secret Agent Santa</h1>
+  <p class="lede">No tasks left in Phase A. Continue to the agent board.</p>
+  <a class="btn btn-primary" href="/agent">Open Phase B</a>
+</section>
+{% else %}
+<section class="reveal-beat {% if paused %}is-paused{% endif %}" data-task="{{ current.task_id }}">
+  <div class="reveal-chrome">
+    <p class="brand-ribbon" aria-label="Secret Agent Santa">Secret Agent Santa</p>
+    <p class="rank-line">
+      <span class="rank-label">Difficulty</span>
+      <span class="rank-value">{{ current.difficulty_rank }}</span>
+      <span class="rank-of">/ {{ total }}</span>
+      <span class="rank-hint">least → most</span>
+    </p>
+  </div>
+
+  {% if paused %}
+  <div class="pause-banner" role="status">
+    <span class="pause-pulse"></span>
+    Paused for story
+  </div>
+  {% endif %}
+
+  <div class="task-hero {% if not paused %}anim-reveal{% endif %}">
+    <p class="assignee">Story from <strong>{{ current.assignee_name }}</strong></p>
+    <h1 class="task-title">{{ current.title }}</h1>
+    <p class="task-details">{{ current.details }}</p>
+  </div>
+
+  <div class="points-block {% if not paused %}anim-points{% endif %}">
+    <span class="points-label">Difficulty points</span>
+    <span class="points-value" data-points="{{ current.display_points|int }}">{{ current.display_points|int }}</span>
+  </div>
+
+  <div class="accomplishment">
+    <p class="control-label">Did {{ current.assignee_name }} accomplish this?</p>
+    <div class="mark-row">
+      <form hx-post="/reveal/mark" hx-target="#reveal-root" hx-swap="innerHTML">
+        <input type="hidden" name="accomplished" value="1" />
+        <button type="submit" class="btn btn-yes {% if current.assignee_accomplished == 1 %}is-active{% endif %}">Yes</button>
+      </form>
+      <form hx-post="/reveal/mark" hx-target="#reveal-root" hx-swap="innerHTML">
+        <input type="hidden" name="accomplished" value="0" />
+        <button type="submit" class="btn btn-no {% if current.assignee_accomplished == 0 %}is-active{% endif %}">No</button>
+      </form>
+      {% if current.assignee_accomplished is not none %}
+      <span class="mark-status">
+        Marked: {% if current.assignee_accomplished == 1 %}accomplished{% else %}not accomplished{% endif %}
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="facilitator-bar">
+    <form hx-post="/reveal/prev" hx-target="#reveal-root" hx-swap="innerHTML">
+      <button type="submit" class="btn btn-ghost" {% if index == 0 %}disabled{% endif %}>Back</button>
+    </form>
+    <form hx-post="/reveal/pause" hx-target="#reveal-root" hx-swap="innerHTML">
+      <button type="submit" class="btn btn-secondary">
+        {% if paused %}Resume{% else %}Pause{% endif %}
+      </button>
+    </form>
+    <form hx-post="/reveal/next" hx-target="#reveal-root" hx-swap="innerHTML">
+      <button type="submit" class="btn btn-primary">
+        {% if index + 1 >= total %}Agent board →{% else %}Next{% endif %}
+      </button>
+    </form>
+  </div>
+</section>
+{% endif %}
