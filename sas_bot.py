@@ -15,11 +15,19 @@ from bot_functions import finalize_route_selection, AgentPollView, confirm_actio
     is_the_agent, is_not_the_agent
 from db_manager import hydrate_bot_memory, get_all_pending_tasks, get_all_held_tasks, \
     save_game_to_db, save_player_to_db, save_mission_to_db, delete_mission_from_db, get_all_submitted_tasks, \
-    clear_all_database_data
+    clear_all_database_data, list_endgame_tasks, upsert_difficulty_vote, load_voter_scores, \
+    get_ceremony_state
 import time
 
 # from hint_generator import generate_ai_clue
 from sas_utils import gameState, person, mission
+from endgame_flow import (
+    start_endgame,
+    try_close_voting,
+    missing_voters,
+    force_close_voting,
+    VOTES_IN_MESSAGE,
+)
 import logging
 from discord.ext import tasks
 from datetime import datetime, timedelta, date
@@ -110,6 +118,22 @@ async def send_orig_channel(ctx, message):
     print(f"\tSending a message to the game channel in {ctx.guild} from {ctx.author.name}")
     channel = bot.get_channel(bot.game.game_channel)
     await channel.send(message)
+
+
+async def announce_game_channel(message: str):
+    """Post to the stored game channel without a command context (endgame votes-in, etc.)."""
+    if not bot.game or not getattr(bot.game, "game_channel", None):
+        print("announce_game_channel: no game_channel")
+        return False
+    channel = bot.get_channel(bot.game.game_channel)
+    if channel is None:
+        try:
+            channel = await bot.fetch_channel(bot.game.game_channel)
+        except Exception as e:
+            print(f"announce_game_channel fetch failed: {e}")
+            return False
+    await channel.send(message)
+    return True
 
 
 async def check_for_dm(ctx, failure_msg='Oops! Make sure you only message this privately!'):
@@ -768,6 +792,156 @@ async def advance(ctx):
         await advance_game(bot)
         await ctx.channel.send("Good luck everyone! \nYou can use !reveal to see whether you're the agent, " +
                                'and "!view tasks" to see your task(s)')
+        return
+
+    if bot.game.status == "Playing":
+        try:
+            rows = await asyncio.to_thread(start_endgame, bot)
+            await asyncio.to_thread(save_game_to_db, bot)
+        except ValueError as e:
+            return await ctx.channel.send(f"Can't start endgame yet: {e}")
+        await ctx.channel.send(
+            f"Endgame started. Frozen **{len(rows)}** secret tasks for difficulty voting.\n"
+            f"Everyone who's playing: DM me `!vote` and rate each task from **1–100**."
+        )
+        for uid, player in bot.family.items():
+            if not getattr(player, "playing", False):
+                continue
+            try:
+                user = await bot.fetch_user(uid)
+                await user.send(
+                    "🗳️ **Difficulty voting is open!**\n"
+                    "DM me `!vote` to rate every secret task from 1 (easiest) to 100 (hardest)."
+                )
+            except Exception as e:
+                print(f"Could not DM voter {uid}: {e}")
+        return
+
+    if bot.game.status == "Endgame":
+        return await ctx.channel.send(
+            "Already in Endgame. Players use `!vote`; managers can check `!endgame status`."
+        )
+
+
+@bot.command(name="endgame")
+@commands.has_role("sas_manager")
+async def endgame_cmd(ctx, action: str = "status"):
+    """Manager helpers: !endgame status | close | start"""
+    action = (action or "status").lower().strip()
+
+    if action == "start":
+        if not bot.game or bot.game.status != "Playing":
+            return await ctx.channel.send("Endgame start requires game status Playing.")
+        try:
+            rows = await asyncio.to_thread(start_endgame, bot)
+            await asyncio.to_thread(save_game_to_db, bot)
+        except ValueError as e:
+            return await ctx.channel.send(f"Can't start endgame: {e}")
+        await ctx.channel.send(
+            f"Endgame started with **{len(rows)}** tasks. Players: DM `!vote`."
+        )
+        return
+
+    if action == "status":
+        if not bot.game or bot.game.status != "Endgame":
+            return await ctx.channel.send(f"Not in Endgame (status={getattr(bot.game, 'status', None)}).")
+        state = await asyncio.to_thread(get_ceremony_state)
+        tasks = await asyncio.to_thread(list_endgame_tasks)
+        incomplete = await asyncio.to_thread(missing_voters, bot)
+        msg = (
+            f"Phase: **{state.get('phase')}** · Tasks: **{len(tasks)}**\n"
+        )
+        if incomplete:
+            lines = "\n".join(f"- {name}: {rated}/{total}" for _, name, rated, total in incomplete)
+            msg += f"Still voting:\n{lines}"
+        else:
+            msg += "All playing voters have submitted a full ballot."
+        return await ctx.channel.send(msg)
+
+    if action == "close":
+        try:
+            result = await asyncio.to_thread(force_close_voting, bot)
+        except ValueError as e:
+            return await ctx.channel.send(str(e))
+        await announce_game_channel(result["announcement"])
+        return await ctx.channel.send("Voting closed; ranks written. Ceremony phase → reveal_a.")
+
+    return await ctx.channel.send("Usage: `!endgame status` | `!endgame close` | `!endgame start`")
+
+
+@bot.command()
+@commands.dm_only()
+async def vote(ctx):
+    """Rate every endgame secret task 1–100 (DM wizard)."""
+    if not bot.game or bot.game.status != "Endgame":
+        return await ctx.author.send("Difficulty voting isn't open yet.")
+
+    state = await asyncio.to_thread(get_ceremony_state)
+    if state.get("phase") != "voting":
+        return await ctx.author.send(
+            "Voting is closed. Difficulty ranks are already locked for the ceremony."
+        )
+
+    user_id = int(ctx.author.id)
+    if user_id not in bot.family or not getattr(bot.family[user_id], "playing", False):
+        return await ctx.author.send("Only playing agents can vote.")
+
+    tasks = await asyncio.to_thread(list_endgame_tasks)
+    if not tasks:
+        return await ctx.author.send("No endgame tasks are frozen yet. Ask a manager.")
+
+    def dm_check(m):
+        return m.author.id == user_id and m.guild is None
+
+    await ctx.author.send(
+        f"You'll rate **{len(tasks)}** secret tasks from **1** (easiest) to **100** (hardest).\n"
+        "You can re-run `!vote` later to change scores until everyone finishes."
+    )
+
+    for t in tasks:
+        tid = int(t["task_id"])
+        existing = await asyncio.to_thread(load_voter_scores, user_id)
+        prior = existing.get(tid)
+
+        prompt = (
+            f"**Task {tid}: {t['title']}**\n{t['details']}\n\n"
+            f"Reply with a difficulty score **1–100**"
+            + (f" (current: {prior})." if prior is not None else ".")
+        )
+        await ctx.author.send(prompt)
+
+        score = None
+        while score is None:
+            try:
+                msg = await bot.wait_for("message", check=dm_check, timeout=180.0)
+            except asyncio.TimeoutError:
+                return await ctx.author.send("Timed out — run `!vote` again when you're ready.")
+            raw = msg.content.strip()
+            if not raw.isdigit():
+                await ctx.author.send("Please send a whole number from 1 to 100.")
+                continue
+            value = int(raw)
+            if value < 1 or value > 100:
+                await ctx.author.send("Out of range — use **1–100**.")
+                continue
+            ok = await confirm_action(ctx, f"Lock in **{value}** for “{t['title']}”?")
+            if not ok:
+                await ctx.author.send("Okay, send a different 1–100 score.")
+                continue
+            score = value
+
+        await asyncio.to_thread(upsert_difficulty_vote, user_id, tid, score)
+        rated = len(await asyncio.to_thread(load_voter_scores, user_id))
+        await ctx.author.send(f"Saved. Progress: **{rated}/{len(tasks)}**")
+
+    await ctx.author.send("Ballot complete — thank you. 🕵️")
+
+    # If this was the last required voter, score + announce in the game channel
+    result = await asyncio.to_thread(try_close_voting, bot)
+    if result:
+        posted = await announce_game_channel(result["announcement"])
+        print(f"Votes closed. Channel announce ok={posted}. {VOTES_IN_MESSAGE}")
+        await ctx.author.send("That was the last ballot — votes are in and ranks are locked.")
 
 
 @bot.command()
