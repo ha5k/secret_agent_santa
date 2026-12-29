@@ -2,7 +2,7 @@
 
 Projector-ready webpage for the year-end difficulty reveal (Phase A) and agent accomplishment board (Phase B).
 
-Uses **FastAPI + Jinja2 + HTMX** and a local SQLite seed DB. Discord voting / live aggregation ship in later PRs; this app auto-seeds ~10 fake ranked tasks so you can iterate on design without the bot.
+Uses **FastAPI + Jinja2 + HTMX** and a local SQLite seed DB. By default it loads the **2025** chosen secret tasks and player names from `ceremony/fixtures/tasks_2025.json` (built from the historical scores sheet). Discord bot login is not required for the projector UI.
 
 ## Run on the projector laptop
 
@@ -10,9 +10,8 @@ From the **repository root**:
 
 ```bash
 python3 -m pip install -r ceremony/requirements.txt
-# optional: set a passphrase (default is sas-ceremony)
 export CEREMONY_PASSWORD='sas-ceremony'
-# binds 127.0.0.1:8765 by default
+export CEREMONY_SEED=2025          # default; use demo for placeholders
 python3 -m ceremony.app
 ```
 
@@ -36,12 +35,23 @@ Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
 | `CEREMONY_HOST` | `127.0.0.1` | Bind address (local-only) |
 | `CEREMONY_PORT` | `8765` | Port |
 | `CEREMONY_DB` | `ceremony/ceremony_seed.db` | SQLite path |
-| `CEREMONY_AUTO_SEED` | `1` | Reseed demo data on startup |
+| `CEREMONY_AUTO_SEED` | `1` | Reseed on startup |
+| `CEREMONY_SEED` | `2025` | `2025` (sheet fixture) or `demo` (placeholders) |
 
 Reseed without restart: Lobby → **Reseed demo data**.
+
+### Rebuild the 2025 fixture from the Google Sheet
+
+```bash
+python3 ceremony/scripts/build_2025_fixture.py
+# or from a local CSV export:
+python3 ceremony/scripts/build_2025_fixture.py --csv /tmp/sas-tasks.csv
+```
 
 ### Manual seed
 
 ```bash
-python3 -m ceremony.seed
+CEREMONY_SEED=2025 python3 -m ceremony.seed
 ```
+
+**Note:** Running the Discord bot still needs `DISCORD_BOT_TOKEN`. The ceremony webpage alone is enough for a local 2025 projector rehearsal.

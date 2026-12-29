@@ -35,6 +35,8 @@ TEMPLATES = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 CEREMONY_PASSWORD = os.getenv("CEREMONY_PASSWORD", "sas-ceremony")
 SESSION_SECRET = os.getenv("CEREMONY_SESSION_SECRET", secrets.token_hex(16))
 AUTO_SEED = os.getenv("CEREMONY_AUTO_SEED", "1") != "0"
+# Default seed profile is 2025 (real sheet fixture). Use CEREMONY_SEED=demo for placeholders.
+CEREMONY_SEED = os.getenv("CEREMONY_SEED", "2025")
 
 
 class NotAuthenticated(Exception):
@@ -54,7 +56,7 @@ async def not_authenticated_handler(request: Request, exc: NotAuthenticated):
 @app.on_event("startup")
 def on_startup() -> None:
     if AUTO_SEED:
-        seed(reset=True)
+        seed(reset=True, profile=CEREMONY_SEED)
     else:
         init_schema()
 
@@ -249,7 +251,7 @@ async def agent_mark(
 @app.post("/reset-seed")
 async def reset_seed(request: Request):
     require_auth(request)
-    seed(reset=True)
+    seed(reset=True, profile=CEREMONY_SEED)
     return RedirectResponse("/", status_code=303)
 
 
