@@ -15,3 +15,8 @@ route_submissions/*
 
 .env
 *.db__pycache__/
+
+# Ceremony runtime
+ceremony/__pycache__/
+ceremony/*.db
+**/__pycache__/
