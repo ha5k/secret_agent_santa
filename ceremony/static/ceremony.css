@@ -122,6 +122,11 @@ body {
   width: min(1400px, 96vw);
   margin: 0 auto;
   padding: 2.5rem 0 4rem;
+  overflow: visible;
+}
+
+.page-agent .stage {
+  overflow: visible;
 }
 
 .page-reveal .stage,
@@ -640,14 +645,16 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  overflow: visible;
 }
 
 .agent-row {
   display: grid;
   grid-template-columns: 3.2rem 1fr auto;
   gap: 1rem;
-  align-items: center;
-  padding: 1.15rem 0;
+  /* start — not center: centered grid items clip overflowing descenders in Chromium */
+  align-items: start;
+  padding: 1.25rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   overflow: visible;
 }
@@ -722,9 +729,16 @@ body {
   font-weight: 800;
   font-size: 1.6rem;
   color: var(--brass);
+  line-height: 1.6;
+  padding-top: 0.12em;
+  overflow: visible;
 }
 
 .agent-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
   min-width: 0;
   overflow: visible;
 }
@@ -733,17 +747,20 @@ body {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: clamp(1.2rem, 2.4vw, 1.65rem);
-  margin: 0 0 0.95rem;
-  letter-spacing: -0.01em;
-  line-height: 1.45;
+  margin: 0;
+  letter-spacing: 0;
+  line-height: 1.6;
+  padding: 0.12em 0 0.28em;
   overflow: visible;
 }
 
 .agent-meta {
   margin: 0;
+  padding-top: 0.1rem;
   color: var(--ink-dim);
   font-size: 0.95rem;
-  line-height: 1.4;
+  line-height: 1.45;
+  overflow: visible;
 }
 
 @media (max-width: 720px) {
