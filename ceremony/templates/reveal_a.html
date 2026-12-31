@@ -6,7 +6,7 @@
   <header class="feud-header">
     <p class="brand-ribbon">Secret Agent Santa</p>
     <h1 class="feud-title">SAS 2025</h1>
-    <p class="lede feud-lede">Least → most. Click a panel to open the reveal.</p>
+    <p class="lede feud-lede">Least → most. Click a panel for hints, then the full reveal.</p>
   </header>
 
   <div class="feud-board anim-board" role="list">
@@ -17,7 +17,7 @@
     {% endif %}
     <a class="feud-panel status-{{ status }}"
        role="listitem"
-       href="/reveal/detail?task_id={{ t.task_id }}">
+       href="/reveal/hints?task_id={{ t.task_id }}">
       <span class="feud-rank">{{ t.difficulty_rank }}</span>
       <span class="feud-panel-body">
         <span class="feud-panel-title">{{ t.title }}</span>

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Hints · Secret Agent Santa{% endblock %}
+{% block body_class %}page-reveal page-hints{% endblock %}
+{% block content %}
+<section class="hints-beat anim-reveal" data-task="{{ hint.task_id }}">
+  <div class="reveal-chrome">
+    <p class="brand-ribbon">Secret Agent Santa</p>
+    <p class="rank-line">
+      <span class="rank-label">Difficulty</span>
+      <span class="rank-value">{{ current.difficulty_rank }}</span>
+      <span class="rank-of">/ {{ total }}</span>
+      <span class="rank-hint">hints first</span>
+    </p>
+  </div>
+
+  <p class="hints-eyebrow">Unlocked hints</p>
+  <h1 class="task-title hints-title">{{ hint.title }}</h1>
+
+  <div class="hints-layout">
+    <figure class="hints-visual">
+      <img src="{{ hint.image_url }}" alt="Mission hint visual for {{ hint.title }}" />
+    </figure>
+    <div class="hints-copy">
+      <p class="hints-label">Two-word clue</p>
+      <p class="hints-clue">{{ hint.clue }}</p>
+      <p class="hints-lede">Clear hints when you’re ready for the full mission brief.</p>
+      <form method="post" action="/reveal/hints/clear" class="hints-actions">
+        <input type="hidden" name="task_id" value="{{ hint.task_id }}" />
+        <button type="submit" class="btn btn-primary">Clear hints · reveal task</button>
+        <a class="btn btn-ghost" href="/reveal">Board</a>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

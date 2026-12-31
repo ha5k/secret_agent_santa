@@ -25,8 +25,10 @@ CEREMONY_CLEAR_MARKS=1 python3 -m uvicorn ceremony.app:app --host 127.0.0.1 --po
 Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
 
 1. Log in with `CEREMONY_PASSWORD` (default `sas-ceremony`).
-2. **Phase A · Difficulty board** — Family Feud-style grid (least → most). Click a panel for the full reveal; mark assignee yes/no; **Pause** / **Next** / back to **Board**.
+2. **Phase A · Difficulty board** — Family Feud-style grid (least → most). Click a panel for **hints first** (title + two-word clue + image), then **Clear hints · reveal task** for the full brief; mark assignee yes/no; **Pause** / **Next** / back to **Board**.
 3. **Phase B · Agent board** — mark agent accomplished per task (assignee names shown here).
+
+Hints use the same machinery as Discord (`hint_generator.generate_cryptic_clue` + Pollinations image when `POLLINATIONS_API_KEY` is set). Offline, the app uses `ceremony/fixtures/hints_2025.json` clues and cached/placeholder PNGs under `ceremony/static/hints/`.
 
 ### Blank-slate live demo
 

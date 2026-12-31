@@ -27,6 +27,7 @@ from ceremony.db import (
     set_state,
     task_by_rank_index,
 )
+from ceremony.hints import build_hint_payload
 from ceremony.seed import seed
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -149,19 +150,54 @@ async def reveal_a(request: Request):
     return render(request, "reveal_a.html", ctx)
 
 
-@app.get("/reveal/detail", response_class=HTMLResponse)
-async def reveal_detail(request: Request, task_id: Optional[int] = None):
-    """Full reveal for one task (opened from the board)."""
+def _select_task(conn, task_id: Optional[int] = None):
+    """Set reveal_index from task_id when provided; return ranked tasks + state."""
+    tasks = ranked_tasks(conn)
+    if task_id is not None:
+        idx = next((i for i, t in enumerate(tasks) if int(t["task_id"]) == int(task_id)), None)
+        if idx is None:
+            raise HTTPException(404, "Unknown task")
+        set_state(conn, reveal_index=idx, paused=0, phase="reveal_a")
+    return tasks, get_state(conn)
+
+
+@app.get("/reveal/hints", response_class=HTMLResponse)
+async def reveal_hints(request: Request, task_id: Optional[int] = None):
+    """Hints-first screen: title, two-word clue, mission image."""
     require_auth(request)
     conn = connect()
     try:
-        tasks = ranked_tasks(conn)
-        if task_id is not None:
-            idx = next((i for i, t in enumerate(tasks) if int(t["task_id"]) == int(task_id)), None)
-            if idx is None:
-                raise HTTPException(404, "Unknown task")
-            set_state(conn, reveal_index=idx, paused=0, phase="reveal_a")
-        state = get_state(conn)
+        _tasks, state = _select_task(conn, task_id)
+        if state.get("phase") == "reveal_b":
+            return RedirectResponse("/agent", status_code=303)
+    finally:
+        conn.close()
+    ctx = _ctx(request)
+    if not ctx["current"]:
+        return RedirectResponse("/reveal", status_code=303)
+    ctx["hint"] = build_hint_payload(ctx["current"])
+    return render(request, "reveal_hints.html", ctx)
+
+
+@app.post("/reveal/hints/clear")
+async def reveal_hints_clear(request: Request, task_id: Optional[int] = Form(None)):
+    """Dismiss hints and open the full task reveal."""
+    require_auth(request)
+    conn = connect()
+    try:
+        _select_task(conn, task_id)
+    finally:
+        conn.close()
+    return RedirectResponse("/reveal/detail", status_code=303)
+
+
+@app.get("/reveal/detail", response_class=HTMLResponse)
+async def reveal_detail(request: Request, task_id: Optional[int] = None):
+    """Full reveal for one task (after clearing hints)."""
+    require_auth(request)
+    conn = connect()
+    try:
+        _tasks, state = _select_task(conn, task_id)
         if state.get("phase") == "reveal_b":
             return RedirectResponse("/agent", status_code=303)
     finally:
@@ -208,9 +244,12 @@ async def reveal_next(request: Request):
         set_state(conn, reveal_index=idx + 1, paused=0)
     finally:
         conn.close()
+    # Next task starts on hints again
     if request.headers.get("HX-Request"):
-        return render(request, "partials/reveal_stage.html", _ctx(request))
-    return RedirectResponse("/reveal/detail", status_code=303)
+        resp = Response(status_code=200)
+        resp.headers["HX-Redirect"] = "/reveal/hints"
+        return resp
+    return RedirectResponse("/reveal/hints", status_code=303)
 
 
 @app.post("/reveal/mark")
