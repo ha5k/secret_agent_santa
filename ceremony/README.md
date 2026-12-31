@@ -24,8 +24,8 @@ python3 -m uvicorn ceremony.app:app --host 127.0.0.1 --port 8765
 Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
 
 1. Log in with `CEREMONY_PASSWORD` (default `sas-ceremony`).
-2. **Phase A · Reveal** — least → most difficult, one task at a time; mark assignee yes/no; **Pause** / **Next**.
-3. After the last task, continue to **Phase B · Agent board** — mark agent accomplished per task.
+2. **Phase A · Difficulty board** — Family Feud-style grid (least → most). Click a panel for the full reveal; mark assignee yes/no; **Pause** / **Next** / back to **Board**.
+3. **Phase B · Agent board** — mark agent accomplished per task (assignee names shown here).
 
 ### Useful env vars
 

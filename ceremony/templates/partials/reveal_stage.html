@@ -1,8 +1,8 @@
 {% if not current %}
 <section class="reveal-empty">
   <h1 class="hero-brand">Secret Agent Santa</h1>
-  <p class="lede">No tasks left in Phase A. Continue to the agent board.</p>
-  <a class="btn btn-primary" href="/agent">Open Phase B</a>
+  <p class="lede">No task selected. Return to the board.</p>
+  <a class="btn btn-primary" href="/reveal">Difficulty board</a>
 </section>
 {% else %}
 <section class="reveal-beat {% if paused %}is-paused{% endif %}" data-task="{{ current.task_id }}">
@@ -19,12 +19,11 @@
   {% if paused %}
   <div class="pause-banner" role="status">
     <span class="pause-pulse"></span>
-    Paused for story
+    Paused
   </div>
   {% endif %}
 
   <div class="task-hero {% if not paused %}anim-reveal{% endif %}">
-    <p class="assignee">Story from <strong>{{ current.assignee_name }}</strong></p>
     <h1 class="task-title">{{ current.title }}</h1>
     <p class="task-details">{{ current.details }}</p>
   </div>
@@ -35,7 +34,7 @@
   </div>
 
   <div class="accomplishment">
-    <p class="control-label">Did {{ current.assignee_name }} accomplish this?</p>
+    <p class="control-label">Accomplished?</p>
     <div class="mark-row">
       <form hx-post="/reveal/mark" hx-target="#reveal-root" hx-swap="innerHTML">
         <input type="hidden" name="accomplished" value="1" />
@@ -54,9 +53,7 @@
   </div>
 
   <div class="facilitator-bar">
-    <form hx-post="/reveal/prev" hx-target="#reveal-root" hx-swap="innerHTML">
-      <button type="submit" class="btn btn-ghost" {% if index == 0 %}disabled{% endif %}>Back</button>
-    </form>
+    <a class="btn btn-ghost" href="/reveal">Board</a>
     <form hx-post="/reveal/pause" hx-target="#reveal-root" hx-swap="innerHTML">
       <button type="submit" class="btn btn-secondary">
         {% if paused %}Resume{% else %}Pause{% endif %}

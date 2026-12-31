@@ -141,6 +141,7 @@ async def lobby(request: Request):
 
 @app.get("/reveal", response_class=HTMLResponse)
 async def reveal_a(request: Request):
+    """Phase A Family Feud-style difficulty board (dashboard)."""
     require_auth(request)
     ctx = _ctx(request)
     if ctx["phase"] == "reveal_b":
@@ -148,9 +149,29 @@ async def reveal_a(request: Request):
     return render(request, "reveal_a.html", ctx)
 
 
+@app.get("/reveal/detail", response_class=HTMLResponse)
+async def reveal_detail(request: Request, task_id: Optional[int] = None):
+    """Full reveal for one task (opened from the board)."""
+    require_auth(request)
+    conn = connect()
+    try:
+        tasks = ranked_tasks(conn)
+        if task_id is not None:
+            idx = next((i for i, t in enumerate(tasks) if int(t["task_id"]) == int(task_id)), None)
+            if idx is None:
+                raise HTTPException(404, "Unknown task")
+            set_state(conn, reveal_index=idx, paused=0, phase="reveal_a")
+        state = get_state(conn)
+        if state.get("phase") == "reveal_b":
+            return RedirectResponse("/agent", status_code=303)
+    finally:
+        conn.close()
+    return render(request, "reveal_detail.html", _ctx(request))
+
+
 @app.get("/reveal/partial", response_class=HTMLResponse)
 async def reveal_partial(request: Request):
-    """HTMX fragment for the current Phase A beat."""
+    """HTMX fragment for the current Phase A detail beat."""
     require_auth(request)
     return render(request, "partials/reveal_stage.html", _ctx(request))
 
@@ -166,7 +187,7 @@ async def reveal_pause(request: Request):
         conn.close()
     if request.headers.get("HX-Request"):
         return render(request, "partials/reveal_stage.html", _ctx(request))
-    return RedirectResponse("/reveal", status_code=303)
+    return RedirectResponse("/reveal/detail", status_code=303)
 
 
 @app.post("/reveal/next")
@@ -189,22 +210,7 @@ async def reveal_next(request: Request):
         conn.close()
     if request.headers.get("HX-Request"):
         return render(request, "partials/reveal_stage.html", _ctx(request))
-    return RedirectResponse("/reveal", status_code=303)
-
-
-@app.post("/reveal/prev")
-async def reveal_prev(request: Request):
-    require_auth(request)
-    conn = connect()
-    try:
-        state = get_state(conn)
-        idx = max(0, int(state.get("reveal_index") or 0) - 1)
-        set_state(conn, reveal_index=idx, paused=0, phase="reveal_a")
-    finally:
-        conn.close()
-    if request.headers.get("HX-Request"):
-        return render(request, "partials/reveal_stage.html", _ctx(request))
-    return RedirectResponse("/reveal", status_code=303)
+    return RedirectResponse("/reveal/detail", status_code=303)
 
 
 @app.post("/reveal/mark")
@@ -221,7 +227,7 @@ async def reveal_mark(request: Request, accomplished: int = Form(...)):
         conn.close()
     if request.headers.get("HX-Request"):
         return render(request, "partials/reveal_stage.html", _ctx(request))
-    return RedirectResponse("/reveal", status_code=303)
+    return RedirectResponse("/reveal/detail", status_code=303)
 
 
 @app.get("/agent", response_class=HTMLResponse)
