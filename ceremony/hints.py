@@ -222,7 +222,14 @@ def _fetch_pollinations(prompt: str, dest: Path) -> bool:
         if not data or len(data) < 500:
             return False
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
+        # API may return JPEG; normalize to PNG for the static cache path.
+        if data[:3] == b"\xff\xd8\xff":
+            from io import BytesIO
+            from PIL import Image
+
+            Image.open(BytesIO(data)).convert("RGB").save(dest, format="PNG")
+        else:
+            dest.write_bytes(data)
         return True
     except Exception as exc:
         print(f"Pollinations image fetch failed: {exc}")
@@ -235,14 +242,20 @@ def ensure_hint_image(task_id: int, title: str, details: str, clue: str) -> str:
     filename = f"{int(task_id)}.png"
     dest = HINT_STATIC / filename
     fixture = BASE / "fixtures" / "hint_images" / filename
+    api_key = os.getenv("POLLINATIONS_API_KEY", "").strip()
 
     if dest.exists() and dest.stat().st_size > 500:
         return f"/static/hints/{filename}"
+
+    prompt = details or title
+    # Prefer live generation when a key is configured; fixtures are offline fallback.
+    if api_key and _fetch_pollinations(prompt, dest):
+        return f"/static/hints/{filename}"
+
     if fixture.exists():
         dest.write_bytes(fixture.read_bytes())
         return f"/static/hints/{filename}"
 
-    prompt = details or title
     if _fetch_pollinations(prompt, dest):
         return f"/static/hints/{filename}"
 
