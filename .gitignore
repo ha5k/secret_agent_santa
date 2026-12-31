@@ -20,3 +20,8 @@ route_submissions/*
 ceremony/__pycache__/
 ceremony/*.db
 **/__pycache__/
+
+# Endgame CSV export (regenerated when votes close / marks change)
+exports/*.csv
+exports/*.voters.json
+!exports/.gitkeep

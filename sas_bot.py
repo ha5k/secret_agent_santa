@@ -864,7 +864,10 @@ async def endgame_cmd(ctx, action: str = "status"):
         except ValueError as e:
             return await ctx.channel.send(str(e))
         await announce_game_channel(result["announcement"])
-        return await ctx.channel.send("Voting closed; ranks written. Ceremony phase → reveal_a.")
+        csv_note = f" CSV → `{result.get('csv_path')}`" if result.get("csv_path") else ""
+        return await ctx.channel.send(
+            f"Voting closed; ranks written. Ceremony phase → reveal_a.{csv_note}"
+        )
 
     return await ctx.channel.send("Usage: `!endgame status` | `!endgame close` | `!endgame start`")
 
@@ -940,8 +943,15 @@ async def vote(ctx):
     result = await asyncio.to_thread(try_close_voting, bot)
     if result:
         posted = await announce_game_channel(result["announcement"])
-        print(f"Votes closed. Channel announce ok={posted}. {VOTES_IN_MESSAGE}")
-        await ctx.author.send("That was the last ballot — votes are in and ranks are locked.")
+        csv_path = result.get("csv_path")
+        print(
+            f"Votes closed. Channel announce ok={posted}. {VOTES_IN_MESSAGE}"
+            + (f" CSV={csv_path}" if csv_path else "")
+        )
+        extra = f" Scores CSV: `{csv_path}`." if csv_path else ""
+        await ctx.author.send(
+            "That was the last ballot — votes are in and ranks are locked." + extra
+        )
 
 
 @bot.command()

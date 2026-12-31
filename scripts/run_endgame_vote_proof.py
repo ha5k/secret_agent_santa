@@ -197,6 +197,37 @@ def main() -> int:
         assert r.difficulty_rank == int(t["difficulty_rank"])
 
     log(f"ceremony_phase={get_ceremony_state()['phase']}")
+
+    # CSV written on vote-close
+    import csv as csv_mod
+
+    csv_file = Path(result["csv_path"]) if result and result.get("csv_path") else None
+    assert csv_file and csv_file.is_file(), f"Expected CSV after vote-close, got {csv_file}"
+    log(f"CSV_PATH={csv_file}")
+    with csv_file.open(encoding="utf-8", newline="") as f:
+        csv_rows = list(csv_mod.reader(f))
+    header = csv_rows[0]
+    log(f"CSV_HEADER={header}")
+    assert header[0] == "Task Title"
+    assert header[1] == "Average Weight"
+    assert "Points from Agent Avery" in header
+    assert "Points from Maya" in header
+    assert "Points from Jordan" in header
+    assert header[-2] == "Selector Completed"
+    assert header[-1] == "Agent Completed"
+    body = csv_rows[1:]
+    titles = [r[0] for r in body]
+    assert titles == [
+        "Leave a peppermint trail",
+        "The stolen ornament",
+        "Whisper the code phrase",
+    ], titles
+    avgs = [float(r[1]) for r in body]
+    assert avgs == [expected[101], expected[102], expected[103]], avgs
+    # Per-voter raw scores present (columns after Average Weight)
+    for r in body:
+        assert all(str(cell).isdigit() for cell in r[2:-2]), r
+    log("PROOF_OK csv_titles_avg_weights_per_voter")
     log("PROOF_OK average_weight_percent")
 
     if args.out:
