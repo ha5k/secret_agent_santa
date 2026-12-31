@@ -1,11 +1,12 @@
 """Pure endgame difficulty aggregation (no Discord / DB I/O).
 
-Normalize each voter's raw 1–100 scores by that voter's sum, sum the
-normalized shares per task, rank least→most difficult, and scale to
-display points.
+Matches spreadsheet **Average Weight** (column K) on the frozen/chosen task set:
 
-DISPLAY_SCALE: display_points = round(difficulty_share * DISPLAY_SCALE)
-so shares that sum to 1.0 across tasks become points that sum to DISPLAY_SCALE.
+  Average Weight =
+      mean_over_voters( score(task) / sum(that voter’s scores across frozen tasks) )
+      × 100
+
+Rank least → most difficult on that average-weight percent.
 """
 
 from __future__ import annotations
@@ -13,14 +14,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
 
-DISPLAY_SCALE = 1000
+# Percent scale for Average Weight (sheet col K).
+WEIGHT_PERCENT = 100
+
+# Back-compat alias (old sum×1000 path removed).
+DISPLAY_SCALE = WEIGHT_PERCENT
 
 
 @dataclass(frozen=True)
 class RankedTask:
     task_id: int
-    difficulty_share: float
-    display_points: int
+    difficulty_share: float  # mean normalized weight in [0, 1]
+    display_points: float  # Average Weight percent (mean × 100)
     difficulty_rank: int  # 1 = least difficult
 
 
@@ -28,14 +33,13 @@ def compute_difficulty(
     votes: Mapping[int, Mapping[int, int]],
     task_ids: Sequence[int],
     *,
-    display_scale: int = DISPLAY_SCALE,
+    weight_percent: float = WEIGHT_PERCENT,
 ) -> list[RankedTask]:
     """
     votes: {voter_id: {task_id: raw_score}}
-    task_ids: ordered list of endgame task ids (all must be scored by every voter)
+    task_ids: frozen endgame task ids (every voter must score each)
 
-    Raises ValueError if a voter is missing a task, has a non-positive sum,
-    or scores fall outside 1–100.
+    display_points = mean_over_voters(normalized weight) × weight_percent
     """
     if not task_ids:
         return []
@@ -44,7 +48,8 @@ def compute_difficulty(
     if not votes:
         raise ValueError("At least one voter is required")
 
-    shares: dict[int, float] = {tid: 0.0 for tid in task_list}
+    n_voters = len(votes)
+    share_sums: dict[int, float] = {tid: 0.0 for tid in task_list}
 
     for voter_id, scores in votes.items():
         missing = [tid for tid in task_list if tid not in scores]
@@ -64,18 +69,20 @@ def compute_difficulty(
             raise ValueError(f"Voter {voter_id} has non-positive score sum")
 
         for tid in task_list:
-            shares[tid] += scores[tid] / total
+            share_sums[tid] += scores[tid] / total
 
-    # Rank least → most; ties broken by task_id ascending (stable)
-    ordered = sorted(task_list, key=lambda tid: (shares[tid], tid))
+    averages = {tid: share_sums[tid] / n_voters for tid in task_list}
+
+    # Rank least → most; ties broken by task_id ascending
+    ordered = sorted(task_list, key=lambda tid: (averages[tid], tid))
     ranked: list[RankedTask] = []
     for rank, tid in enumerate(ordered, start=1):
-        share = shares[tid]
+        avg = averages[tid]
         ranked.append(
             RankedTask(
                 task_id=tid,
-                difficulty_share=share,
-                display_points=int(round(share * display_scale)),
+                difficulty_share=avg,
+                display_points=round(avg * weight_percent, 1),
                 difficulty_rank=rank,
             )
         )

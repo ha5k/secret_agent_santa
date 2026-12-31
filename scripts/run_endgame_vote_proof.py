@@ -2,8 +2,9 @@
 """Live-run proof for endgame voting + scoring (no Discord connection).
 
 Creates a temp SQLite DB, freezes endgame tasks, records fixture votes,
-and on the last required vote writes ranked display_points and prints the
-main-channel announcement text.
+and on the last required vote writes Average Weight % display_points
+(mean of per-voter normalized weights × 100) and prints the main-channel
+announcement text.
 
 Usage (from repo root):
   python3 scripts/run_endgame_vote_proof.py
@@ -34,7 +35,7 @@ from db_manager import (
     load_all_difficulty_votes,
 )
 from endgame_flow import VOTES_IN_MESSAGE, try_close_voting
-from endgame_scoring import compute_difficulty
+from endgame_scoring import WEIGHT_PERCENT, compute_difficulty
 
 
 class _Obj:
@@ -154,25 +155,49 @@ def main() -> int:
     assert announcement, "Expected votes-in announcement after last voter"
 
     tasks = list_endgame_tasks()
+    votes = load_all_difficulty_votes()
+    ranked = compute_difficulty(votes, task_ids)
+
+    log("FORMULA=mean_over_voters(score/sum_frozen)×100  (Average Weight %)")
     log("RANKED_ENDGAME_TASKS:")
     for t in sorted(tasks, key=lambda x: x["difficulty_rank"]):
         log(
             f"  rank={t['difficulty_rank']} task_id={t['task_id']} "
-            f"title={t['title']!r} display_points={t['display_points']}"
+            f"title={t['title']!r} display_points={t['display_points']} "
+            f"(avg_weight_percent)"
         )
 
-    # Sanity: pure function agrees with DB
-    votes = load_all_difficulty_votes()
-    ranked = compute_difficulty(votes, task_ids)
-    for r, t in zip(
-        ranked, sorted(tasks, key=lambda x: x["difficulty_rank"])
-    ):
+    # Explicit expected means for this fixture (3 voters)
+    # 100: 0.10/0.20/0.70; 200: 0.40/0.40/0.20; 300: 0.25/0.25/0.50
+    expected = {
+        101: round(((0.10 + 0.40 + 0.25) / 3) * WEIGHT_PERCENT, 1),  # 25.0
+        102: round(((0.20 + 0.40 + 0.25) / 3) * WEIGHT_PERCENT, 1),  # 28.3
+        103: round(((0.70 + 0.20 + 0.50) / 3) * WEIGHT_PERCENT, 1),  # 46.7
+    }
+    old_sum_scale = {101: 750.0, 102: 850.0, 103: 1400.0}  # former sum×1000
+
+    for r in ranked:
+        log(
+            f"CHECK task={r.task_id} display_points={r.display_points} "
+            f"expected_mean_x100={expected[r.task_id]} "
+            f"not_old_sum_x1000={old_sum_scale[r.task_id]}"
+        )
+        assert r.display_points == expected[r.task_id], (
+            f"task {r.task_id}: got {r.display_points}, want mean×100={expected[r.task_id]}"
+        )
+        assert r.display_points != old_sum_scale[r.task_id], (
+            "display_points must not use obsolete sum×1000 scaling"
+        )
+
+    assert [r.task_id for r in ranked] == [101, 102, 103], "rank least→most by avg weight"
+
+    for r, t in zip(ranked, sorted(tasks, key=lambda x: x["difficulty_rank"])):
         assert r.task_id == t["task_id"]
-        assert r.display_points == int(t["display_points"])
+        assert float(t["display_points"]) == float(r.display_points)
         assert r.difficulty_rank == int(t["difficulty_rank"])
 
     log(f"ceremony_phase={get_ceremony_state()['phase']}")
-    log("PROOF_OK")
+    log("PROOF_OK average_weight_percent")
 
     if args.out:
         Path(args.out).write_text("\n".join(lines) + "\n", encoding="utf-8")

@@ -2,9 +2,10 @@
 
 ## Endgame vote proof (no Discord)
 
-Live-run fixture that records 1–100 votes into a temp SQLite DB, normalizes them,
-writes ranked `display_points` onto `endgame_tasks`, and prints the main-channel
-“votes are in” announcement when the last required voter finishes.
+Live-run fixture that records 1–100 votes into a temp SQLite DB, computes
+**Average Weight %** (`mean(normalized)×100`), writes ranked `display_points`
+onto `endgame_tasks`, and prints the main-channel “votes are in” announcement
+when the last required voter finishes.
 
 ```bash
 # from repo root
