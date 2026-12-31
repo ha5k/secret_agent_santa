@@ -17,12 +17,18 @@
   --font-display: "Syne", sans-serif;
   --font-body: "Literata", Georgia, serif;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Projector readability floor: 1rem = 18px */
+  --type-min: 18px;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+html {
+  font-size: var(--type-min);
 }
 
 html,
@@ -34,6 +40,7 @@ body {
 body {
   color: var(--ink);
   font-family: var(--font-body);
+  font-size: 1rem;
   background: var(--night);
   /* Prefer clip over hidden so overflow-y stays visible (hidden on one axis
      forces the other to auto and can clip mid-page descenders). */
@@ -106,6 +113,7 @@ body {
 
 .phase-nav {
   display: flex;
+  align-items: center;
   gap: 1.25rem;
 }
 
@@ -114,11 +122,19 @@ body {
   text-decoration: none;
   font-family: var(--font-display);
   font-weight: 600;
+  font-size: 1rem;
   letter-spacing: 0.04em;
 }
 
-.phase-nav a:hover {
+.phase-nav a:hover,
+.phase-nav a.is-current {
   color: var(--brass-hot);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .stage {
@@ -143,7 +159,7 @@ body {
   font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.22em;
-  font-size: 0.78rem;
+  font-size: 1rem; /* was 0.78rem; min 18px */
   color: var(--holly);
   margin: 0 0 0.75rem;
 }
@@ -254,7 +270,7 @@ body {
 
 .login-form label {
   font-family: var(--font-display);
-  font-size: 0.85rem;
+  font-size: 1rem; /* was 0.85rem; min 18px */
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-dim);
@@ -387,7 +403,7 @@ body {
 }
 
 .feud-panel-score {
-  font-size: 0.9rem;
+  font-size: 1rem; /* was 0.9rem; min 18px */
   color: var(--pine);
   font-family: var(--font-display);
   letter-spacing: 0.03em;
@@ -465,7 +481,7 @@ body {
 
 .rank-hint {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 1rem; /* was 0.85rem; min 18px */
   opacity: 0.75;
 }
 
@@ -540,7 +556,7 @@ body {
   font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  font-size: 0.75rem;
+  font-size: 1rem; /* was 0.75rem; min 18px */
   color: var(--ink-dim);
 }
 
@@ -577,7 +593,7 @@ body {
 .mark-status {
   color: var(--frost);
   font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-size: 1rem; /* was 0.95rem; min 18px */
 }
 
 .is-paused .task-hero,
@@ -682,7 +698,7 @@ body {
 
 .assignee-result-label {
   font-family: var(--font-display);
-  font-size: 0.85rem;
+  font-size: 1rem; /* was 0.85rem; min 18px */
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -691,7 +707,7 @@ body {
 
 .agent-marks-label {
   font-family: var(--font-display);
-  font-size: 0.68rem;
+  font-size: 1rem; /* was 0.68rem; min 18px */
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-dim);
@@ -772,7 +788,7 @@ body {
   padding: 0;
   color: var(--ink-dim);
   font-family: var(--font-body);
-  font-size: 0.95rem;
+  font-size: 1rem; /* was 0.95rem; min 18px */
   line-height: 1.35;
   overflow: visible;
 }
@@ -805,7 +821,7 @@ body {
   font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.2em;
-  font-size: 0.78rem;
+  font-size: 1rem; /* was 0.78rem; min 18px */
   color: var(--pine);
   margin: 0.5rem 0 0.35rem;
 }
@@ -850,7 +866,7 @@ body {
   font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  font-size: 0.75rem;
+  font-size: 1rem; /* was 0.75rem; min 18px */
   color: var(--ink-dim);
 }
 

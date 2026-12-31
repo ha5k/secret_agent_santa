@@ -2,7 +2,12 @@
 {% block title %}Lobby · Secret Agent Santa{% endblock %}
 {% block body_class %}page-lobby{% endblock %}
 {% block top_meta %}
-<form method="post" action="/logout"><button class="btn btn-ghost" type="submit">Lock</button></form>
+<div class="topbar-actions">
+  <nav class="phase-nav" aria-label="Ceremony navigation">
+    <a class="nav-lobby is-current" href="/" aria-current="page">Lobby</a>
+  </nav>
+  <form method="post" action="/logout"><button class="btn btn-ghost" type="submit">Lock</button></form>
+</div>
 {% endblock %}
 {% block content %}
 <section class="lobby">

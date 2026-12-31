@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/ceremony.css?v=descenders4" />
+  <link rel="stylesheet" href="/static/ceremony.css?v=type18" />
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -18,7 +18,11 @@
       <span class="brand-mark">SAS</span>
       <span class="brand-name">Secret Agent Santa</span>
     </div>
-    {% block top_meta %}{% endblock %}
+    {% block top_meta %}
+    <nav class="phase-nav" aria-label="Ceremony navigation">
+      <a class="nav-lobby" href="/">Lobby</a>
+    </nav>
+    {% endblock %}
   </header>
   <main class="stage">
     {% block content %}{% endblock %}
