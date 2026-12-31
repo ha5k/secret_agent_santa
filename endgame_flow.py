@@ -15,12 +15,36 @@ from db_manager import (
     persist_ranked_scores,
     set_ceremony_state,
 )
+from endgame_export import write_endgame_csv
 from endgame_scoring import compute_difficulty, votes_complete
 
 VOTES_IN_MESSAGE = (
     "🗳️ **Votes are in!** Difficulty ratings are locked. "
     "Ceremony scoring is ready — least → most difficult ranks are set."
 )
+
+
+def voter_name_map(bot) -> dict[int, str]:
+    """Discord display names for CSV 'Points from …' columns."""
+    out: dict[int, str] = {}
+    for uid, player in getattr(bot, "family", {}).items():
+        out[int(uid)] = getattr(player, "name", None) or str(uid)
+    return out
+
+
+def export_scores_csv(bot=None) -> str:
+    """Write/refresh the sheet-shaped endgame CSV; return absolute path."""
+    import db_manager
+
+    names = voter_name_map(bot) if bot is not None else None
+    prefer = playing_voter_ids(bot) if bot is not None else None
+    # Always read the bot's active SQLite (not a separate ceremony seed file).
+    path = write_endgame_csv(
+        db_file=db_manager.DB_FILE,
+        voter_names=names,
+        prefer_voter_ids=prefer,
+    )
+    return str(path)
 
 
 def resolve_assignee(bot, task_id: int) -> tuple[Optional[int], str]:
@@ -143,12 +167,14 @@ def try_close_voting(bot) -> Optional[dict[str, Any]]:
     ranked = compute_difficulty(votes, task_ids)
     persist_ranked_scores(ranked)
     set_ceremony_state(phase="reveal_a", reveal_index=0, paused=0)
+    csv_file = export_scores_csv(bot)
 
     return {
         "announcement": VOTES_IN_MESSAGE,
         "ranked": ranked,
         "task_ids": task_ids,
         "voter_ids": voters,
+        "csv_path": csv_file,
     }
 
 

@@ -8,14 +8,21 @@
 <section class="lobby">
   <p class="eyebrow">Year-end briefing</p>
   <h1 class="hero-brand">Secret Agent Santa</h1>
-  <p class="lede">Projector-ready difficulty reveal (2025 seed by default). {{ total }} secret tasks ranked least → most.</p>
+  <p class="lede">{% if live_db %}Live Discord DB — {{ total }} ranked secret tasks (CEREMONY_AUTO_SEED=0).{% else %}Projector-ready difficulty reveal (2025 seed by default). {{ total }} secret tasks ranked least → most.{% endif %}</p>
   <div class="lobby-actions">
     <a class="btn btn-primary" href="/reveal">Phase A · Difficulty board</a>
     <a class="btn btn-secondary" href="/agent">Phase B · Agent board</a>
+    {% if csv_ready %}
+    <a class="btn btn-secondary" href="/export/csv">Download scores CSV</a>
+    {% endif %}
   </div>
+  {% if allow_reseed %}
   <form method="post" action="/reset-seed" class="reset-seed">
     <button type="submit" class="btn btn-ghost">Reseed demo data</button>
   </form>
+  {% else %}
+  <p class="phase-chip">Reseed disabled (live DB). CSV path: <code>{{ csv_path }}</code></p>
+  {% endif %}
   <p class="phase-chip">Current phase: <strong>{{ phase }}</strong>{% if paused %} · paused{% endif %}</p>
 </section>
 {% endblock %}

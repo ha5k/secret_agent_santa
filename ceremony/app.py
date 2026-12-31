@@ -1,7 +1,10 @@
 """Secret Agent Santa — endgame ceremony projector UI.
 
 Local-only FastAPI app. Bind 127.0.0.1 for the projector laptop.
-Discord voting ships in a later PR; this serves Phase A/B from seed SQLite.
+
+Demo mode (default): auto-seeds fixture tasks into CEREMONY_DB.
+Live mode: point CEREMONY_DB at the bot's game_database.db and set
+CEREMONY_AUTO_SEED=0 so Discord ranks/votes are not wiped.
 """
 
 from __future__ import annotations
@@ -12,13 +15,14 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Form, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from ceremony.db import (
     connect,
+    db_path,
     get_state,
     init_schema,
     mark_agent,
@@ -29,8 +33,10 @@ from ceremony.db import (
 )
 from ceremony.hints import build_hint_payload
 from ceremony.seed import seed
+from endgame_export import csv_path, write_endgame_csv
 
 BASE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = BASE_DIR.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 CEREMONY_PASSWORD = os.getenv("CEREMONY_PASSWORD", "sas-ceremony")
@@ -38,6 +44,16 @@ SESSION_SECRET = os.getenv("CEREMONY_SESSION_SECRET", secrets.token_hex(16))
 AUTO_SEED = os.getenv("CEREMONY_AUTO_SEED", "1") != "0"
 # Default seed profile is 2025 (real sheet fixture). Use CEREMONY_SEED=demo for placeholders.
 CEREMONY_SEED = os.getenv("CEREMONY_SEED", "2025")
+LIVE_DB = not AUTO_SEED
+
+
+def _refresh_export_csv() -> Optional[Path]:
+    """Rewrite sheet-shaped CSV after ceremony marks change (best-effort)."""
+    try:
+        return write_endgame_csv(db_file=db_path())
+    except Exception as exc:  # pragma: no cover - UI should not crash on export
+        print(f"endgame CSV refresh skipped: {exc}")
+        return None
 
 
 class NotAuthenticated(Exception):
@@ -59,7 +75,9 @@ def on_startup() -> None:
     if AUTO_SEED:
         seed(reset=True, profile=CEREMONY_SEED)
     else:
+        # Live wiring: open the shared bot DB; never delete/reseed it.
         init_schema()
+        print(f"Ceremony live mode: CEREMONY_AUTO_SEED=0, DB={db_path()}")
 
 
 def require_auth(request: Request) -> None:
@@ -89,6 +107,7 @@ def _ctx(request: Request, **extra):
     finally:
         conn.close()
 
+    export = csv_path()
     base = {
         "request": request,
         "brand": "Secret Agent Santa",
@@ -100,6 +119,11 @@ def _ctx(request: Request, **extra):
         "index": int(state.get("reveal_index") or 0) if state else 0,
         "paused": bool(state and state.get("paused")),
         "phase": state.get("phase") if state else "reveal_a",
+        "live_db": LIVE_DB,
+        "db_path": str(db_path()),
+        "csv_ready": export.is_file(),
+        "csv_path": str(export.resolve()) if export.is_file() else str(export),
+        "allow_reseed": AUTO_SEED,
     }
     base.update(extra)
     return base
@@ -264,6 +288,7 @@ async def reveal_mark(request: Request, accomplished: int = Form(...)):
         mark_assignee(conn, task["task_id"], 1 if accomplished else 0)
     finally:
         conn.close()
+    _refresh_export_csv()
     if request.headers.get("HX-Request"):
         return render(request, "partials/reveal_stage.html", _ctx(request))
     return RedirectResponse("/reveal/detail", status_code=303)
@@ -288,14 +313,36 @@ async def agent_mark(
         mark_agent(conn, task_id, 1 if accomplished else 0)
     finally:
         conn.close()
+    _refresh_export_csv()
     if request.headers.get("HX-Request"):
         return render(request, "partials/agent_board.html", _ctx(request))
     return RedirectResponse("/agent", status_code=303)
 
 
+@app.get("/export/csv")
+async def download_csv(request: Request):
+    """Download the sheet-shaped endgame scores CSV (auth required)."""
+    require_auth(request)
+    path = _refresh_export_csv() or csv_path()
+    if not path.is_file():
+        raise HTTPException(404, "CSV not ready yet — close Discord voting first.")
+    return FileResponse(
+        path,
+        media_type="text/csv",
+        filename=path.name,
+    )
+
+
 @app.post("/reset-seed")
 async def reset_seed(request: Request):
     require_auth(request)
+    if LIVE_DB:
+        # Never unlink/wipe the shared bot DB in live mode.
+        raise HTTPException(
+            403,
+            "Reseed disabled while CEREMONY_AUTO_SEED=0 (live DB). "
+            "Unset live mode or use a separate seed DB.",
+        )
     seed(reset=True, profile=CEREMONY_SEED)
     return RedirectResponse("/", status_code=303)
 
