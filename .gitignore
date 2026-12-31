@@ -14,4 +14,9 @@ route_submissions/*
 !route_submissions/.gitkeep
 
 .env
-*.db
+*.db__pycache__/
+
+# Ceremony runtime
+ceremony/__pycache__/
+ceremony/*.db
+**/__pycache__/

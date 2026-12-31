@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Unlock · Secret Agent Santa{% endblock %}
+{% block body_class %}page-login{% endblock %}
+{% block content %}
+<section class="login-hero">
+  <p class="eyebrow">Ceremony desk</p>
+  <h1 class="hero-brand">Secret Agent Santa</h1>
+  <p class="lede">Facilitator access for the year-end difficulty reveal.</p>
+  <form class="login-form" method="post" action="/login">
+    <label for="password">Passphrase</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus />
+    {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+    <button type="submit" class="btn btn-primary">Open ceremony</button>
+  </form>
+</section>
+{% endblock %}

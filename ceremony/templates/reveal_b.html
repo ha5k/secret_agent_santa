@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Agent board · Secret Agent Santa{% endblock %}
+{% block body_class %}page-agent{% endblock %}
+{% block top_meta %}
+<nav class="phase-nav">
+  <a href="/">Lobby</a>
+  <a href="/reveal">Phase A</a>
+</nav>
+{% endblock %}
+{% block content %}
+<section class="agent-header">
+  <p class="brand-ribbon">Secret Agent Santa</p>
+  <h1 class="hero-brand agent-hero">Agent round</h1>
+  <p class="lede">Mark whether the secret agent accomplished each mission.</p>
+</section>
+<div id="agent-root">
+  {% include "partials/agent_board.html" %}
+</div>
+{% endblock %}

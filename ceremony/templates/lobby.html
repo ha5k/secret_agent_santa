@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Lobby · Secret Agent Santa{% endblock %}
+{% block body_class %}page-lobby{% endblock %}
+{% block top_meta %}
+<form method="post" action="/logout"><button class="btn btn-ghost" type="submit">Lock</button></form>
+{% endblock %}
+{% block content %}
+<section class="lobby">
+  <p class="eyebrow">Year-end briefing</p>
+  <h1 class="hero-brand">Secret Agent Santa</h1>
+  <p class="lede">Projector-ready difficulty reveal. {{ total }} secret tasks ranked least → most.</p>
+  <div class="lobby-actions">
+    <a class="btn btn-primary" href="/reveal">Phase A · Reveal</a>
+    <a class="btn btn-secondary" href="/agent">Phase B · Agent board</a>
+  </div>
+  <form method="post" action="/reset-seed" class="reset-seed">
+    <button type="submit" class="btn btn-ghost">Reseed demo data</button>
+  </form>
+  <p class="phase-chip">Current phase: <strong>{{ phase }}</strong>{% if paused %} · paused{% endif %}</p>
+</section>
+{% endblock %}
