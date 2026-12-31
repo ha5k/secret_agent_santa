@@ -647,8 +647,9 @@ body {
   grid-template-columns: 3.2rem 1fr auto;
   gap: 1rem;
   align-items: center;
-  padding: 0.95rem 0;
+  padding: 1.15rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: visible;
 }
 
 .agent-side {
@@ -669,7 +670,15 @@ body {
   background: rgba(255, 255, 255, 0.03);
 }
 
-.assignee-result-label,
+.assignee-result-label {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink);
+}
+
 .agent-marks-label {
   font-family: var(--font-display);
   font-size: 0.68rem;
@@ -715,18 +724,26 @@ body {
   color: var(--brass);
 }
 
+.agent-copy {
+  min-width: 0;
+  overflow: visible;
+}
+
 .agent-title {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: clamp(1.2rem, 2.4vw, 1.65rem);
-  margin: 0 0 0.2rem;
+  margin: 0 0 0.95rem;
   letter-spacing: -0.01em;
+  line-height: 1.45;
+  overflow: visible;
 }
 
 .agent-meta {
   margin: 0;
   color: var(--ink-dim);
   font-size: 0.95rem;
+  line-height: 1.4;
 }
 
 @media (max-width: 720px) {

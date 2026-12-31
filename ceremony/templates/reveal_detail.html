@@ -1,12 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Reveal · Secret Agent Santa{% endblock %}
 {% block body_class %}page-reveal page-detail{% endblock %}
-{% block top_meta %}
-<nav class="phase-nav">
-  <a href="/reveal">Board</a>
-  <a href="/agent">Agent board</a>
-</nav>
-{% endblock %}
 {% block content %}
 <div id="reveal-root">
   {% include "partials/reveal_stage.html" %}
