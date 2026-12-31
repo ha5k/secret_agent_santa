@@ -4,7 +4,7 @@
     <div class="agent-rank">{{ t.difficulty_rank }}</div>
     <div class="agent-copy">
       <h2 class="agent-title">{{ t.title }}</h2>
-      <p class="agent-meta">{{ t.assignee_name }} · {{ t.display_points|int }} pts</p>
+      <p class="agent-meta">{{ t.assignee_name }} · avg weight {{ '%.1f'|format(t.display_points|float) }}</p>
     </div>
     <div class="agent-marks">
       <form hx-post="/agent/mark" hx-target="#agent-root" hx-swap="innerHTML">

@@ -2,7 +2,7 @@
 
 Projector-ready webpage for the year-end difficulty reveal (Phase A) and agent accomplishment board (Phase B).
 
-Uses **FastAPI + Jinja2 + HTMX** and a local SQLite seed DB. By default it loads the **2025** chosen secret tasks and player names from `ceremony/fixtures/tasks_2025.json` (built from the historical scores sheet). Discord bot login is not required for the projector UI.
+Uses **FastAPI + Jinja2 + HTMX** and a local SQLite seed DB. By default it loads the **2025** chosen secret tasks and player names from `ceremony/fixtures/tasks_2025.json` (built from the historical scores sheet). The on-screen score is spreadsheet **Average Weight (column K)**, ranked least → most. Discord bot login is not required for the projector UI.
 
 ## Run on the projector laptop
 

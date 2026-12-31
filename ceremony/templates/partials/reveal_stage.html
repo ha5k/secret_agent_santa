@@ -30,8 +30,8 @@
   </div>
 
   <div class="points-block {% if not paused %}anim-points{% endif %}">
-    <span class="points-label">Difficulty points</span>
-    <span class="points-value" data-points="{{ current.display_points|int }}">{{ current.display_points|int }}</span>
+    <span class="points-label">Average weight</span>
+    <span class="points-value" data-points="{{ current.display_points }}">{{ '%.1f'|format(current.display_points|float) }}</span>
   </div>
 
   <div class="accomplishment">

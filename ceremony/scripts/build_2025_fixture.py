@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rebuild ceremony/fixtures/tasks_2025.json from the historical Google Sheet CSV.
 
-Default source URL exports gid=0 as CSV. Requires network.
+Score shown in the ceremony UI is spreadsheet **Average Weight** (column K),
+ranked least → most. Does not use endgame_scoring normalize/scale for display.
 
   python3 ceremony/scripts/build_2025_fixture.py
   python3 ceremony/scripts/build_2025_fixture.py --csv /path/to/export.csv
@@ -18,8 +19,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-
-from endgame_scoring import compute_difficulty
 
 SHEET_CSV = (
     "https://docs.google.com/spreadsheets/d/"
@@ -38,7 +37,7 @@ def load_rows(csv_path: Path | None) -> list[list[str]]:
 
 
 def build(rows: list[list[str]]) -> list[dict]:
-    voters = [v for v in rows[0][12:] if v]
+    # Column K = index 10 = Average Weight
     chosen = []
     for r in rows[2:]:
         if len(r) < 12:
@@ -50,15 +49,10 @@ def build(rows: list[list[str]]) -> list[dict]:
         title = r[0].strip()
         if not title:
             continue
-        votes = {}
-        for i, name in enumerate(voters):
-            raw = r[12 + i].strip() if 12 + i < len(r) else ""
-            if not raw:
-                continue
-            try:
-                votes[name] = int(float(raw))
-            except ValueError:
-                continue
+        try:
+            average_weight = float(r[10] or 0)
+        except ValueError:
+            average_weight = 0.0
         chosen.append(
             {
                 "title": title,
@@ -67,50 +61,33 @@ def build(rows: list[list[str]]) -> list[dict]:
                 "submitter_name": r[4].strip(),
                 "selector_completed": r[7].strip().upper() in ("TRUE", "1", "YES"),
                 "agent_completed": r[8].strip().upper() in ("TRUE", "1", "YES"),
-                "votes": votes,
+                "average_weight": average_weight,
             }
         )
 
+    chosen.sort(key=lambda c: (c["average_weight"], c["title"]))
     assignees = sorted({c["assignee_name"] for c in chosen})
     assignee_to_uid = {n: 100 + i for i, n in enumerate(assignees)}
-    for i, c in enumerate(chosen):
-        c["task_id"] = 1001 + i
-
-    name_to_vid = {
-        n: i + 1 for i, n in enumerate(sorted({n for c in chosen for n in c["votes"]}))
-    }
-    votes_by_voter: dict[int, dict[int, int]] = {}
-    for c in chosen:
-        for name, score in c["votes"].items():
-            votes_by_voter.setdefault(name_to_vid[name], {})[c["task_id"]] = score
-
-    task_ids = [c["task_id"] for c in chosen]
-    complete = {
-        vid: scores
-        for vid, scores in votes_by_voter.items()
-        if all(t in scores for t in task_ids)
-    }
-    ranked = {r.task_id: r for r in compute_difficulty(complete, task_ids)}
 
     out = []
-    for c in chosen:
-        r = ranked[c["task_id"]]
+    for i, c in enumerate(chosen, start=1):
         out.append(
             {
-                "task_id": c["task_id"],
+                "task_id": 1000 + i,
                 "assignee_user_id": assignee_to_uid[c["assignee_name"]],
                 "assignee_name": c["assignee_name"],
                 "title": c["title"],
                 "details": c["details"],
-                "display_points": r.display_points,
-                "difficulty_rank": r.difficulty_rank,
+                # UI score = Average Weight (column K)
+                "display_points": c["average_weight"],
+                "average_weight": c["average_weight"],
+                "difficulty_rank": i,
                 "assignee_accomplished": 1 if c["selector_completed"] else 0,
                 "agent_accomplished": 1 if c["agent_completed"] else 0,
                 "submitter_name": c["submitter_name"],
                 "year": 2025,
             }
         )
-    out.sort(key=lambda x: x["difficulty_rank"])
     return out
 
 
@@ -125,7 +102,10 @@ def main() -> int:
     args.out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {len(data)} tasks → {args.out}")
     for t in data:
-        print(f"  {t['difficulty_rank']:2d}  {t['display_points']:4d}  {t['assignee_name']:8s}  {t['title']}")
+        print(
+            f"  {t['difficulty_rank']:2d}  avg_weight={t['average_weight']:5.1f}  "
+            f"{t['assignee_name']:8s}  {t['title']}"
+        )
     return 0
 
 
