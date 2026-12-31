@@ -7,6 +7,7 @@ Profiles:
 Run:
   python3 -m ceremony.seed
   CEREMONY_SEED=demo python3 -m ceremony.seed
+  CEREMONY_CLEAR_MARKS=1 python3 -m ceremony.seed   # 2025 tasks, blank Yes/No
 """
 
 from __future__ import annotations
@@ -93,8 +94,14 @@ def resolve_tasks(profile: str | None = None) -> tuple[str, list[dict]]:
     raise ValueError(f"Unknown CEREMONY_SEED profile: {profile!r} (use 2025 or demo)")
 
 
+def clear_marks_enabled() -> bool:
+    """When true, seed keeps tasks/weights but leaves accomplishments unset."""
+    return os.getenv("CEREMONY_CLEAR_MARKS", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
 def seed(reset: bool = True, profile: str | None = None) -> Path:
     name, tasks = resolve_tasks(profile)
+    clear_marks = clear_marks_enabled()
     path = db_path()
     if reset and path.exists():
         path.unlink()
@@ -105,6 +112,8 @@ def seed(reset: bool = True, profile: str | None = None) -> Path:
     conn.execute("DELETE FROM ceremony_state")
 
     for t in tasks:
+        assignee_mark = None if clear_marks else t.get("assignee_accomplished")
+        agent_mark = None if clear_marks else t.get("agent_accomplished")
         conn.execute(
             """
             INSERT INTO endgame_tasks (
@@ -121,15 +130,16 @@ def seed(reset: bool = True, profile: str | None = None) -> Path:
                 t.get("details") or "",
                 float(t.get("display_points") or 0),
                 int(t["difficulty_rank"]),
-                t.get("assignee_accomplished"),
-                t.get("agent_accomplished"),
+                assignee_mark,
+                agent_mark,
             ),
         )
 
     set_state(conn, phase="reveal_a", reveal_index=0, paused=0)
     conn.commit()
     conn.close()
-    print(f"Seeded {len(tasks)} tasks (profile={name}) → {path}")
+    marks = "clear (null)" if clear_marks else "from fixture"
+    print(f"Seeded {len(tasks)} tasks (profile={name}, marks={marks}) → {path}")
     return path
 
 

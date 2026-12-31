@@ -12,13 +12,14 @@ From the **repository root**:
 python3 -m pip install -r ceremony/requirements.txt
 export CEREMONY_PASSWORD='sas-ceremony'
 export CEREMONY_SEED=2025          # default; use demo for placeholders
+export CEREMONY_CLEAR_MARKS=1      # blank Yes/No for a live demo; omit to keep sheet marks
 python3 -m ceremony.app
 ```
 
 Or with uvicorn:
 
 ```bash
-python3 -m uvicorn ceremony.app:app --host 127.0.0.1 --port 8765
+CEREMONY_CLEAR_MARKS=1 python3 -m uvicorn ceremony.app:app --host 127.0.0.1 --port 8765
 ```
 
 Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
@@ -26,6 +27,10 @@ Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
 1. Log in with `CEREMONY_PASSWORD` (default `sas-ceremony`).
 2. **Phase A · Difficulty board** — Family Feud-style grid (least → most). Click a panel for the full reveal; mark assignee yes/no; **Pause** / **Next** / back to **Board**.
 3. **Phase B · Agent board** — mark agent accomplished per task (assignee names shown here).
+
+### Blank-slate live demo
+
+By default the **2025** fixture copies sheet Yes/No into `assignee_accomplished` / `agent_accomplished`. For a rehearsal where you mark completions live, set **`CEREMONY_CLEAR_MARKS=1`**: same 2025 titles, players, and avg weights, but both mark columns seed as `NULL` (unset on the board).
 
 ### Useful env vars
 
@@ -37,8 +42,9 @@ Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
 | `CEREMONY_DB` | `ceremony/ceremony_seed.db` | SQLite path |
 | `CEREMONY_AUTO_SEED` | `1` | Reseed on startup |
 | `CEREMONY_SEED` | `2025` | `2025` (sheet fixture) or `demo` (placeholders) |
+| `CEREMONY_CLEAR_MARKS` | `0` | `1` / `true` → seed accomplishments as unset (keep tasks/weights) |
 
-Reseed without restart: Lobby → **Reseed demo data**.
+Reseed without restart: Lobby → **Reseed demo data** (honors `CEREMONY_CLEAR_MARKS` if set when the process started).
 
 ### Rebuild the 2025 fixture from the Google Sheet
 
@@ -52,6 +58,7 @@ python3 ceremony/scripts/build_2025_fixture.py --csv /tmp/sas-tasks.csv
 
 ```bash
 CEREMONY_SEED=2025 python3 -m ceremony.seed
+CEREMONY_SEED=2025 CEREMONY_CLEAR_MARKS=1 python3 -m ceremony.seed
 ```
 
 **Note:** Running the Discord bot still needs `DISCORD_BOT_TOKEN`. The ceremony webpage alone is enough for a local 2025 projector rehearsal.
