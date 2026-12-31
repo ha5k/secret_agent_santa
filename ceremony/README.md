@@ -10,17 +10,18 @@ From the **repository root**:
 
 ```bash
 python3 -m pip install -r ceremony/requirements.txt
-export CEREMONY_PASSWORD='sas-ceremony'
-export CEREMONY_SEED=2025          # default; use demo for placeholders
-export CEREMONY_CLEAR_MARKS=1      # blank Yes/No for a live demo; omit to keep sheet marks
+cp ceremony/.env.example ceremony/.env   # then edit placeholders (never commit .env)
+set -a && source ceremony/.env && set +a
 python3 -m ceremony.app
 ```
 
-Or with uvicorn:
+Or export vars by hand / with uvicorn:
 
 ```bash
 CEREMONY_CLEAR_MARKS=1 python3 -m uvicorn ceremony.app:app --host 127.0.0.1 --port 8765
 ```
+
+See **`ceremony/.env.example`** for `CEREMONY_*`, `POLLINATIONS_API_KEY`, and optional `DISCORD_BOT_TOKEN` placeholders.
 
 Open **http://127.0.0.1:8765/** in Chrome (full screen / present mode).
 
