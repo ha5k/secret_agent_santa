@@ -283,13 +283,25 @@ body {
 }
 
 /* ===== Family Feud-style Phase A board ===== */
+.page-board .stage {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 4.25rem);
+  justify-content: center;
+  padding-top: 1.25rem;
+  padding-bottom: 1.5rem;
+}
+
 .feud-dashboard {
-  min-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
 }
 
 .feud-header {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .feud-title {
@@ -639,6 +651,63 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+.agent-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  justify-content: flex-end;
+}
+
+.assignee-result {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 5.5rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.assignee-result-label,
+.agent-marks-label {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.assignee-result-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--ink-dim);
+}
+
+.assignee-result.status-yes {
+  border-color: rgba(47, 191, 107, 0.55);
+}
+
+.assignee-result.status-yes .assignee-result-value {
+  color: var(--ok);
+}
+
+.assignee-result.status-no {
+  border-color: rgba(227, 28, 35, 0.55);
+}
+
+.assignee-result.status-no .assignee-result-value {
+  color: var(--holly);
+}
+
+.agent-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
 .agent-rank {
   font-family: var(--font-display);
   font-weight: 800;
@@ -665,8 +734,9 @@ body {
     grid-template-columns: 2.4rem 1fr;
   }
 
-  .agent-marks {
+  .agent-side {
     grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 
   .topbar {
