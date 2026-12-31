@@ -90,6 +90,43 @@ def init_db():
         )
     """)
 
+    # 6. Endgame difficulty votes (Discord 1–100 ratings)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS difficulty_votes (
+            voter_id INTEGER NOT NULL,
+            task_id INTEGER NOT NULL,
+            raw_score INTEGER NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (voter_id, task_id)
+        )
+    """)
+
+    # 7. Frozen endgame task snapshot (ceremony + scoring)
+    # Note: does NOT reuse missions.is_complete (that flag is for mid-game routes).
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS endgame_tasks (
+            task_id INTEGER PRIMARY KEY,
+            assignee_user_id INTEGER,
+            assignee_name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            details TEXT NOT NULL,
+            display_points REAL NOT NULL DEFAULT 0,
+            difficulty_rank INTEGER NOT NULL DEFAULT 0,
+            assignee_accomplished INTEGER DEFAULT NULL,
+            agent_accomplished INTEGER DEFAULT NULL
+        )
+    """)
+
+    # 8. Ceremony / voting phase singleton
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS ceremony_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            phase TEXT NOT NULL,
+            reveal_index INTEGER NOT NULL DEFAULT 0,
+            paused INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
     conn.commit()
     conn.close()
     print("🗄️ SQLite database successfully initialized.")
@@ -516,6 +553,9 @@ def clear_all_database_data():
     cursor.execute("PRAGMA foreign_keys = OFF;")
 
     # Clear the data out of every table
+    cursor.execute("DELETE FROM difficulty_votes;")
+    cursor.execute("DELETE FROM endgame_tasks;")
+    cursor.execute("DELETE FROM ceremony_state;")
     cursor.execute("DELETE FROM player_hints;")
     cursor.execute("DELETE FROM player_tasks;")
     cursor.execute("DELETE FROM players;")
@@ -540,3 +580,163 @@ def clear_all_database_data():
         conn.isolation_level = old_isolation
 
     conn.close()
+
+# --- Endgame / ceremony helpers ---
+
+def get_ceremony_state() -> dict:
+    conn = get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM ceremony_state WHERE id = 1").fetchone()
+        if not row:
+            return {"phase": "voting", "reveal_index": 0, "paused": 0}
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def set_ceremony_state(phase=None, reveal_index=None, paused=None) -> dict:
+    current = get_ceremony_state()
+    phase = current["phase"] if phase is None else phase
+    reveal_index = current["reveal_index"] if reveal_index is None else reveal_index
+    paused = current["paused"] if paused is None else paused
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO ceremony_state (id, phase, reveal_index, paused)
+            VALUES (1, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                phase=excluded.phase,
+                reveal_index=excluded.reveal_index,
+                paused=excluded.paused
+            """,
+            (phase, reveal_index, paused),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_ceremony_state()
+
+
+def clear_endgame_tables():
+    conn = get_db_connection()
+    try:
+        conn.execute("DELETE FROM difficulty_votes")
+        conn.execute("DELETE FROM endgame_tasks")
+        conn.execute("DELETE FROM ceremony_state")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def freeze_endgame_tasks(rows: list):
+    """Replace endgame_tasks with the frozen snapshot rows (dicts)."""
+    conn = get_db_connection()
+    try:
+        conn.execute("DELETE FROM endgame_tasks")
+        for r in rows:
+            conn.execute(
+                """
+                INSERT INTO endgame_tasks (
+                    task_id, assignee_user_id, assignee_name, title, details,
+                    display_points, difficulty_rank,
+                    assignee_accomplished, agent_accomplished
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL)
+                """,
+                (
+                    r["task_id"],
+                    r.get("assignee_user_id"),
+                    r.get("assignee_name") or "Unknown",
+                    r["title"],
+                    r.get("details") or "",
+                    float(r.get("display_points") or 0),
+                    int(r.get("difficulty_rank") or 0),
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def list_endgame_tasks() -> list:
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM endgame_tasks ORDER BY difficulty_rank ASC, task_id ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def upsert_difficulty_vote(voter_id: int, task_id: int, raw_score: int) -> None:
+    if raw_score < 1 or raw_score > 100:
+        raise ValueError("raw_score must be 1–100")
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO difficulty_votes (voter_id, task_id, raw_score, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(voter_id, task_id) DO UPDATE SET
+                raw_score=excluded.raw_score,
+                updated_at=excluded.updated_at
+            """,
+            (voter_id, task_id, int(raw_score), datetime.utcnow().isoformat(timespec="seconds")),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def load_all_difficulty_votes() -> dict:
+    """Returns {voter_id: {task_id: raw_score}}."""
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT voter_id, task_id, raw_score FROM difficulty_votes"
+        ).fetchall()
+        out = {}
+        for r in rows:
+            out.setdefault(int(r["voter_id"]), {})[int(r["task_id"])] = int(r["raw_score"])
+        return out
+    finally:
+        conn.close()
+
+
+def load_voter_scores(voter_id: int) -> dict:
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT task_id, raw_score FROM difficulty_votes WHERE voter_id = ?",
+            (voter_id,),
+        ).fetchall()
+        return {int(r["task_id"]): int(r["raw_score"]) for r in rows}
+    finally:
+        conn.close()
+
+
+def persist_ranked_scores(ranked_rows: list) -> None:
+    """Write difficulty_rank + display_points from RankedTask-like objects/dicts."""
+    conn = get_db_connection()
+    try:
+        for r in ranked_rows:
+            if hasattr(r, "task_id"):
+                tid = r.task_id
+                points = r.display_points
+                rank = r.difficulty_rank
+            else:
+                tid = r["task_id"]
+                points = r["display_points"]
+                rank = r["difficulty_rank"]
+            conn.execute(
+                """
+                UPDATE endgame_tasks
+                SET display_points = ?, difficulty_rank = ?
+                WHERE task_id = ?
+                """,
+                (float(points), int(rank), int(tid)),
+            )
+        conn.commit()
+    finally:
+        conn.close()
