@@ -1,22 +1,37 @@
 <ul class="agent-board anim-board">
   {% for t in tasks %}
+  {% set assignee_status = 'unset' %}
+  {% if t.assignee_accomplished == 1 %}{% set assignee_status = 'yes' %}
+  {% elif t.assignee_accomplished == 0 %}{% set assignee_status = 'no' %}
+  {% endif %}
   <li class="agent-row">
     <div class="agent-rank">{{ t.difficulty_rank }}</div>
     <div class="agent-copy">
       <h2 class="agent-title">{{ t.title }}</h2>
-      <p class="agent-meta">{{ t.assignee_name }} · {{ t.display_points|int }} pts</p>
+      <p class="agent-meta">avg weight {{ '%.1f'|format(t.display_points|float) }}</p>
     </div>
-    <div class="agent-marks">
-      <form hx-post="/agent/mark" hx-target="#agent-root" hx-swap="innerHTML">
-        <input type="hidden" name="task_id" value="{{ t.task_id }}" />
-        <input type="hidden" name="accomplished" value="1" />
-        <button type="submit" class="btn btn-yes {% if t.agent_accomplished == 1 %}is-active{% endif %}">Yes</button>
-      </form>
-      <form hx-post="/agent/mark" hx-target="#agent-root" hx-swap="innerHTML">
-        <input type="hidden" name="task_id" value="{{ t.task_id }}" />
-        <input type="hidden" name="accomplished" value="0" />
-        <button type="submit" class="btn btn-no {% if t.agent_accomplished == 0 %}is-active{% endif %}">No</button>
-      </form>
+    <div class="agent-side">
+      <div class="assignee-result status-{{ assignee_status }}" title="Phase A result for {{ t.assignee_name }}">
+        <span class="assignee-result-label">{{ t.assignee_name }}</span>
+        <span class="assignee-result-value">
+          {% if assignee_status == 'yes' %}✓ Yes
+          {% elif assignee_status == 'no' %}✗ No
+          {% else %}—{% endif %}
+        </span>
+      </div>
+      <div class="agent-marks">
+        <span class="agent-marks-label">Agent</span>
+        <form hx-post="/agent/mark" hx-target="#agent-root" hx-swap="innerHTML">
+          <input type="hidden" name="task_id" value="{{ t.task_id }}" />
+          <input type="hidden" name="accomplished" value="1" />
+          <button type="submit" class="btn btn-yes {% if t.agent_accomplished == 1 %}is-active{% endif %}">Yes</button>
+        </form>
+        <form hx-post="/agent/mark" hx-target="#agent-root" hx-swap="innerHTML">
+          <input type="hidden" name="task_id" value="{{ t.task_id }}" />
+          <input type="hidden" name="accomplished" value="0" />
+          <button type="submit" class="btn btn-no {% if t.agent_accomplished == 0 %}is-active{% endif %}">No</button>
+        </form>
+      </div>
     </div>
   </li>
   {% endfor %}

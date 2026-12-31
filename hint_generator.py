@@ -1,22 +1,26 @@
 import os
 import re
-import nltk
-import discord
 import urllib
 import aiohttp
 import io
-from nltk.tokenize import word_tokenize, sent_tokenize
-from nltk.tag import pos_tag
 
 # import sys
 # sys.path.append('/usr/local/lib/python3.14/dist-packages')
 # from openai import OpenAI
 
-# Make sure these are downloaded on your cloud VM
-nltk.download('punkt')
-nltk.download('averaged_perceptron_tagger')
-nltk.download('punkt_tab')
-nltk.download('averaged_perceptron_tagger_eng')
+try:
+    import nltk
+    from nltk.tokenize import word_tokenize, sent_tokenize
+    from nltk.tag import pos_tag
+
+    for _res in ("punkt", "averaged_perceptron_tagger", "punkt_tab", "averaged_perceptron_tagger_eng"):
+        try:
+            nltk.download(_res, quiet=True)
+        except Exception:
+            pass
+    _NLTK_OK = True
+except Exception:
+    _NLTK_OK = False
 
 
 def generate_cryptic_clue(task_text):
@@ -33,47 +37,65 @@ def generate_cryptic_clue(task_text):
         'annie', 'justin', 'liz', 'eamonn'
     }
 
-    # 3. Split into sentences and tag parts of speech
-    sentences = sent_tokenize(clean_text)
-    if not sentences:
-        return "OPERATION CLASSIFIED"
-
-    # Focus on the first sentence for the core action verb
-    first_sent_tokens = [w for w in word_tokenize(sentences[0]) if w.isalpha()
-                         and len(w) > 1 and w.lower() != 've']
-    first_sent_tags = pos_tag(first_sent_tokens)
-
-    # Scan the whole text for descriptive nouns
-    all_tokens = [w for w in word_tokenize(clean_text) if w.isalpha()
-                  and len(w) > 1 and w.lower() != 've']
-    all_tags = pos_tag(all_tokens)
-
-    # 4. Find the best Action (Verb)
-    # We skip weak "state of being/possession" verbs like is, are, have, do
     weak_verbs = {'is', 'are', 'was', 'were', 'be', 'been', 'do', 'does', 'did', 'have', 'has', 'had'}
-    verb = "OPERATION"
-    for word, tag in all_tags:
-        if tag.startswith('VB') and word.lower() not in weak_verbs:
-            verb = word.upper()
-            break
-
-    # 5. Find the best Target (Noun)
-    # Priority 1: Proper Nouns (like "Captivate") because they are highly specific
-    proper_nouns = [w for w, t in all_tags if t == 'NNP' and w.lower() not in ignore_list]
-    # Priority 2: Common Nouns, filtering out generic filler nouns
     generic_nouns = {'someone', 'person', 'thing', 'one', 'place', 'everyone', 'anyone'}
-    common_nouns = [w for w, t in all_tags if
-                    t.startswith('NN') and w.lower() not in ignore_list and w.lower() not in generic_nouns]
 
+    if _NLTK_OK:
+        try:
+            # 3. Split into sentences and tag parts of speech
+            sentences = sent_tokenize(clean_text)
+            if not sentences:
+                return "OPERATION CLASSIFIED"
+
+            # Scan the whole text for descriptive nouns
+            all_tokens = [w for w in word_tokenize(clean_text) if w.isalpha()
+                          and len(w) > 1 and w.lower() != 've']
+            all_tags = pos_tag(all_tokens)
+
+            # 4. Find the best Action (Verb)
+            verb = "OPERATION"
+            for word, tag in all_tags:
+                if tag.startswith('VB') and word.lower() not in weak_verbs:
+                    verb = word.upper()
+                    break
+
+            # 5. Find the best Target (Noun)
+            proper_nouns = [w for w, t in all_tags if t == 'NNP' and w.lower() not in ignore_list]
+            common_nouns = [w for w, t in all_tags if
+                            t.startswith('NN') and w.lower() not in ignore_list and w.lower() not in generic_nouns]
+
+            noun = "CLASSIFIED"
+            if proper_nouns:
+                noun = proper_nouns[0].upper()
+            elif common_nouns:
+                noun = common_nouns[0].upper()
+
+            return f"{verb} {noun}"
+        except Exception:
+            pass
+
+    # Offline / no-NLTK fallback (same shape: TWO WORDS)
+    tokens = [w for w in re.findall(r"[A-Za-z]+", clean_text) if len(w) > 1 and w.lower() != "ve"]
+    if not tokens:
+        return "OPERATION CLASSIFIED"
+    verb = "OPERATION"
+    for w in tokens:
+        wl = w.lower()
+        if wl in weak_verbs or wl in ignore_list:
+            continue
+        verb = w.upper()
+        break
     noun = "CLASSIFIED"
-    if proper_nouns:
-        noun = proper_nouns[0].upper()
-    elif common_nouns:
-        noun = common_nouns[0].upper()
-
+    for w in tokens:
+        wl = w.lower()
+        if wl in ignore_list or wl in generic_nouns or wl in weak_verbs or w.upper() == verb:
+            continue
+        noun = w.upper()
+        break
     return f"{verb} {noun}"
 
-async def generate_mission_image(prompt_text: str) -> discord.File:
+async def generate_mission_image(prompt_text: str):
+    import discord  # lazy — ceremony UI imports clues without discord.py
     """
     Takes a string prompt, fetches an AI-generated image from Pollinations.ai,
     and packages it directly into an in-memory discord.File payload.

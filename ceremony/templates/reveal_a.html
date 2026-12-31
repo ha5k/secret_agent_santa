@@ -1,17 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Reveal · Secret Agent Santa{% endblock %}
-{% block body_class %}page-reveal{% endblock %}
-{% block top_meta %}
-<nav class="phase-nav">
-  <a href="/">Lobby</a>
-  <a href="/agent">Agent board</a>
-</nav>
-{% endblock %}
+{% block title %}Reveal board · Secret Agent Santa{% endblock %}
+{% block body_class %}page-reveal page-board{% endblock %}
 {% block content %}
-<div id="reveal-root"
-     hx-get="/reveal/partial"
-     hx-trigger="load"
-     hx-swap="innerHTML">
-  {% include "partials/reveal_stage.html" %}
-</div>
+<section class="feud-dashboard">
+  <header class="feud-header">
+    <p class="brand-ribbon">Secret Agent Santa</p>
+    <h1 class="feud-title">SAS 2025</h1>
+    <p class="lede feud-lede">Least → most. Click a panel for hints, then the full reveal.</p>
+  </header>
+
+  <div class="feud-board anim-board" role="list">
+    {% for t in tasks %}
+    {% set status = 'unset' %}
+    {% if t.assignee_accomplished == 1 %}{% set status = 'yes' %}
+    {% elif t.assignee_accomplished == 0 %}{% set status = 'no' %}
+    {% endif %}
+    <a class="feud-panel status-{{ status }}"
+       role="listitem"
+       href="/reveal/hints?task_id={{ t.task_id }}">
+      <span class="feud-rank">{{ t.difficulty_rank }}</span>
+      <span class="feud-panel-body">
+        <span class="feud-panel-title">{{ t.title }}</span>
+        <span class="feud-panel-score">avg weight {{ '%.1f'|format(t.display_points|float) }}</span>
+      </span>
+      <span class="feud-status-chip" aria-hidden="true">
+        {% if status == 'yes' %}✓{% elif status == 'no' %}✗{% else %}·{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="feud-footer">
+    <a class="btn btn-primary" href="/agent">Agent round →</a>
+  </div>
+</section>
 {% endblock %}
