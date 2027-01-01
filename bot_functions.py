@@ -1,4 +1,6 @@
-# import discord
+from __future__ import annotations
+
+import discord
 # from discord.ext import commands
 # from discord.utils import get
 import asyncio
